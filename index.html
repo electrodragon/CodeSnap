@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeSnap XP — Carbon Clone</title>
+
+    <!-- Tailwind -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Prism (Okaidia theme) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-okaidia.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+
+    <!-- html-to-image -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js"></script>
+
+    <style>
+        /* ─── Reset & Base ───────────────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --xp-border: #0831d9;
+            --xp-bg:     rgba(236, 242, 255, 0.92);
+            --xp-shadow: 0 0 0 1px rgba(255,255,255,.55), 0 18px 48px rgba(0,0,0,.38);
+            --sb-thumb:  #7fa8e8;
+            --sb-track:  rgba(255,255,255,.25);
+            --radius-win: 10px;
+        }
+
+        html, body {
+            width: 100vw; height: 100vh;
+            overflow: hidden;
+            font-family: Tahoma, "Trebuchet MS", sans-serif;
+            font-size: 13px;
+            background:
+                    linear-gradient(rgba(0,0,0,.12), rgba(0,0,0,.22)),
+                    url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?q=80&w=1920&auto=format&fit=crop')
+                    center/cover no-repeat fixed;
+        }
+
+        /* ─── Custom Scrollbars ──────────────────────────────────── */
+        ::-webkit-scrollbar          { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track    { background: var(--sb-track); border-radius: 99px; }
+        ::-webkit-scrollbar-thumb    { background: var(--sb-thumb); border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
+        ::-webkit-scrollbar-thumb:hover { background: #aac4f0; background-clip: content-box; border: 2px solid transparent; }
+        * { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) var(--sb-track); }
+
+        /* ─── XP Window Shell ────────────────────────────────────── */
+        .xp-window {
+            border-radius: var(--radius-win);
+            border: 1px solid var(--xp-border);
+            overflow: hidden;
+            box-shadow: var(--xp-shadow);
+            backdrop-filter: blur(6px);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .title-bar {
+            height: 34px;
+            min-height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 10px;
+            color: #fff;
+            font-weight: bold;
+            font-size: 13px;
+            text-shadow: 1px 1px 0 rgba(0,0,0,.4);
+            user-select: none;
+            cursor: default;
+            gap: 8px;
+        }
+
+        .title-bar-left { display: flex; align-items: center; gap: 8px; }
+        .title-bar-icon { width: 16px; height: 16px; }
+
+        .window-controls { display: flex; gap: 5px; }
+        .ctrl-btn {
+            width: 21px; height: 21px;
+            border-radius: 4px;
+            border: 1px solid rgba(255,255,255,.6);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.5);
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 10px; font-weight: bold; color: rgba(0,0,0,.5);
+            transition: filter .12s;
+        }
+        .ctrl-btn:hover { filter: brightness(1.15); }
+        .ctrl-btn.min { background: linear-gradient(to bottom,#f7d36d,#d99800); }
+        .ctrl-btn.max { background: linear-gradient(to bottom,#7dd97d,#2f9e2f); }
+        .ctrl-btn.cls { background: linear-gradient(to bottom,#ff8989,#d50000); }
+
+        /* ─── Left Panel ─────────────────────────────────────────── */
+        #leftPanel {
+            height: calc(100vh - 64px);
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            background: var(--xp-bg);
+            border-top: 1px solid rgba(255,255,255,.85);
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .section-heading {
+            background: linear-gradient(to bottom, #fff, #d8e8ff);
+            border: 1px solid #a8bfe6;
+            border-radius: 5px;
+            padding: 5px 10px;
+            font-weight: bold;
+            font-size: 12px;
+            color: #003399;
+            letter-spacing: .3px;
+        }
+
+        .xp-label { font-size: 12px; font-weight: bold; margin-bottom: 5px; display: block; color: #1a1a40; }
+
+        .xp-input, .xp-select {
+            width: 100%;
+            border: 1px solid #7f9db9;
+            padding: 6px 9px;
+            border-radius: 4px;
+            background: #fff;
+            font-family: Tahoma, sans-serif;
+            font-size: 12px;
+            color: #111;
+            transition: border-color .15s, box-shadow .15s;
+        }
+        .xp-input:focus, .xp-select:focus {
+            outline: none;
+            border-color: #3a6ff7;
+            box-shadow: 0 0 0 2px rgba(58,111,247,.2);
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%; height: 6px;
+            border-radius: 99px;
+            background: linear-gradient(to right, #3a6ff7 0%, #dce7ff 0%);
+            outline: none; cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px; height: 16px;
+            border-radius: 50%;
+            background: #fff;
+            border: 2px solid #3a6ff7;
+            box-shadow: 0 1px 3px rgba(0,0,0,.3);
+        }
+
+        /* ─── Export Button ──────────────────────────────────────── */
+        .export-btn {
+            width: 100%;
+            padding: 9px;
+            border-radius: 7px;
+            border: 1px solid #c45800;
+            background: linear-gradient(to bottom, #ffbe5c, #ff7b00);
+            color: #fff;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 2px 4px rgba(0,0,0,.25);
+            transition: filter .12s, transform .08s;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .export-btn:hover  { filter: brightness(1.06); }
+        .export-btn:active { transform: scale(.98); }
+        .export-btn.loading { opacity: .7; pointer-events: none; }
+
+        /* ─── Copy Button ───────────────────────────────────────── */
+        .copy-btn {
+            width: 100%;
+            padding: 9px;
+            border-radius: 7px;
+            border: 1px solid #2563eb;
+            background: linear-gradient(to bottom, #60a5fa, #2563eb);
+            color: #fff;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 2px 4px rgba(0,0,0,.25);
+            transition: filter .12s, transform .08s;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+        }
+
+        .copy-btn:hover { filter: brightness(1.06); }
+        .copy-btn:active { transform: scale(.98); }
+        .copy-btn.loading { opacity: .7; pointer-events: none; }
+
+        /* ─── Code Block Cards (left panel) ─────────────────────── */
+        .block-card {
+            background: rgba(255,255,255,.7);
+            border: 1px solid #b8cfee;
+            border-radius: 8px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            transition: box-shadow .15s;
+        }
+        .block-card:focus-within { box-shadow: 0 0 0 2px rgba(58,111,247,.25); }
+
+        .block-card-header {
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+        }
+
+        .block-remove-btn {
+            width: 22px; height: 22px;
+            border-radius: 5px;
+            border: 1px solid #e0a0a0;
+            background: linear-gradient(to bottom,#ffa0a0,#d50000);
+            color: #fff;
+            font-size: 14px; font-weight: bold;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+            transition: filter .12s;
+        }
+        .block-remove-btn:hover { filter: brightness(1.15); }
+
+        .block-textarea {
+            width: 100%;
+            min-height: 90px;
+            max-height: 200px;
+            resize: vertical;
+            border: 1px solid #7f9db9;
+            border-radius: 5px;
+            padding: 8px 10px;
+            background: #1e1e2e;
+            color: #cdd6f4;
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 12px;
+            line-height: 1.55;
+            tab-size: 4;
+            transition: border-color .15s;
+        }
+        .block-textarea:focus { outline: none; border-color: #3a6ff7; }
+
+        .add-block-btn {
+            width: 100%;
+            padding: 8px;
+            border-radius: 7px;
+            border: 1px dashed #7fa8e8;
+            background: rgba(255,255,255,.5);
+            color: #245edb;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background .12s, border-color .12s;
+            display: flex; align-items: center; justify-content: center; gap: 5px;
+        }
+        .add-block-btn:hover { background: rgba(255,255,255,.85); border-color: #3a6ff7; }
+
+        /* ─── Right Panel ────────────────────────────────────────── */
+        #rightWindow { height: calc(100vh - 64px); }
+
+        .preview-wrap {
+            flex: 1;
+            overflow: auto;
+            padding: 0;
+            background: transparent;
+        }
+
+        /* The actual export canvas */
+        #captureArea {
+            min-width: 100%;
+            display: inline-block;        /* shrink-wrap to content */
+            padding: 40px;
+            background: linear-gradient(135deg,#581c87,#1d4ed8);
+            transition: background .3s, padding .2s;
+        }
+
+        /* ─── Carbon Window ──────────────────────────────────────── */
+        .carbon-shell {
+            border-radius: 14px;
+            overflow: hidden;
+            background: #1e1e2e;
+            box-shadow:
+                    0 2px 0  rgba(255,255,255,.06) inset,
+                    0 30px 70px rgba(0,0,0,.6),
+                    0 0 0 .5px rgba(255,255,255,.08);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .carbon-toolbar {
+            height: 50px;
+            min-height: 50px;
+            background: #2a2a3e;
+            border-bottom: 1px solid rgba(255,255,255,.05);
+            display: flex;
+            align-items: center;
+            padding: 0 18px;
+            gap: 0;
+            position: relative;
+        }
+
+        .carbon-dots { display: flex; gap: 8px; margin-right: 18px; }
+        .mac-dot {
+            width: 13px; height: 13px;
+            border-radius: 50%;
+            transition: filter .15s;
+            cursor: pointer;
+        }
+        .mac-dot:hover { filter: brightness(1.25); }
+        .mac-dot.r { background: #ff5f57; box-shadow: 0 0 0 .5px rgba(0,0,0,.3); }
+        .mac-dot.y { background: #febc2e; box-shadow: 0 0 0 .5px rgba(0,0,0,.3); }
+        .mac-dot.g { background: #28c840; box-shadow: 0 0 0 .5px rgba(0,0,0,.3); }
+
+        .carbon-tab-area {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            /*justify-content: center;*/
+            /*position: absolute;*/
+            /*left: 50%; transform: translateX(-50%);*/
+        }
+
+        .carbon-tab {
+            background: #3a3a52;
+            color: #a6adc8;
+            padding: 6px 18px;
+            border-radius: 8px;
+            font-family: Consolas, monospace;
+            font-size: 13px;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+            white-space: nowrap;
+        }
+
+        /* ─── Rendered Code Blocks ───────────────────────────────── */
+        .carbon-body { padding: 0; }
+
+        .rendered-block {
+            transition: opacity .2s;
+        }
+
+        .rendered-block pre[class*="language-"] {
+            margin: 0 !important;
+            padding: 22px 28px !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            font-family: Consolas, "Courier New", monospace !important;
+            font-size: 14px !important;
+            line-height: 1.75 !important;
+            white-space: pre !important;
+            overflow-x: auto;
+            tab-size: 4;
+        }
+
+        .rendered-block + .rendered-block {
+            border-top: 1px solid rgba(255,255,255,.05);
+        }
+
+        /* keep Prism from adding dark bg so our shell bg shows */
+        pre[class*="language-"], code[class*="language-"] {
+            background: transparent !important;
+            text-shadow: none !important;
+        }
+        /* but colorise tokens */
+        .token.comment   { color: #6272a4 !important; }
+        .token.keyword   { color: #ff79c6 !important; }
+        .token.string    { color: #f1fa8c !important; }
+        .token.number    { color: #bd93f9 !important; }
+        .token.function  { color: #50fa7b !important; }
+        .token.operator  { color: #ff79c6 !important; }
+        .token.punctuation { color: #f8f8f2 !important; }
+
+        /* ─── Taskbar ────────────────────────────────────────────── */
+        .taskbar {
+            height: 48px;
+            min-height: 48px;
+            display: flex; align-items: center;
+            padding: 0 12px;
+            justify-content: space-between;
+            border-top: 1px solid rgba(255,255,255,.35);
+            background: linear-gradient(to bottom, #3c89ff, #245edb, #1941a5);
+            transition: background .3s;
+        }
+
+        .start-btn {
+            height: 38px;
+            min-width: 110px;
+            border-radius: 999px;
+            background: linear-gradient(to bottom,#57d957,#2f9e2f);
+            border: 2px solid rgba(255,255,255,.4);
+            color: #fff;
+            font-weight: bold;
+            font-style: italic;
+            font-size: 18px;
+            padding: 0 20px;
+            box-shadow: inset 0 2px 4px rgba(255,255,255,.4), 0 2px 5px rgba(0,0,0,.3);
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .taskbar-right { color: #fff; font-weight: bold; font-size: 12px; opacity: .9; }
+
+        /* ─── Spinner ────────────────────────────────────────────── */
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .spinner {
+            width: 14px; height: 14px;
+            border: 2px solid rgba(255,255,255,.4);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin .7s linear infinite;
+        }
+
+        /* ─── Toast ──────────────────────────────────────────────── */
+        .toast {
+            position: fixed; bottom: 64px; right: 20px;
+            background: #1e1e2e; color: #cdd6f4;
+            border: 1px solid rgba(255,255,255,.12);
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            box-shadow: 0 8px 24px rgba(0,0,0,.4);
+            z-index: 999;
+            transform: translateY(10px); opacity: 0;
+            transition: opacity .2s, transform .2s;
+            pointer-events: none;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+
+        /* ─── Layout ─────────────────────────────────────────────── */
+        .app-body {
+            height: calc(100vh - 48px);
+            display: flex;
+            gap: 0;
+            padding: 12px;
+            gap: 12px;
+            overflow: hidden;
+        }
+
+        .left-col  { width: 280px; min-width: 240px; display: flex; flex-direction: column; }
+        .right-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    </style>
+</head>
+<body>
+
+<!-- ══════════════ APP BODY ══════════════ -->
+<div class="app-body">
+
+    <!-- ────────── LEFT PANEL ────────── -->
+    <div class="left-col">
+        <div class="xp-window" style="flex:1; min-height:0;">
+
+            <div class="title-bar" id="ctrlTitleBar" style="background:linear-gradient(to bottom, #3a6ff7 0%, #245edb 45%, #1941a5 100%)">
+                <div class="title-bar-left">
+                    <svg class="title-bar-icon" viewBox="0 0 16 16" fill="none">
+                        <rect width="16" height="16" rx="3" fill="rgba(255,255,255,.25)"/>
+                        <rect x="3" y="4" width="10" height="1.5" rx=".75" fill="white"/>
+                        <rect x="3" y="7" width="10" height="1.5" rx=".75" fill="white"/>
+                        <rect x="3" y="10" width="6"  height="1.5" rx=".75" fill="white"/>
+                    </svg>
+                    <span>Control Panel</span>
+                </div>
+                <div class="window-controls">
+                    <div class="ctrl-btn min">−</div>
+                    <div class="ctrl-btn max">□</div>
+                    <div class="ctrl-btn cls">✕</div>
+                </div>
+            </div>
+
+            <div id="leftPanel">
+
+                <!-- Appearance -->
+                <div class="section-heading">🎨 Appearance</div>
+
+                <div>
+                    <label class="xp-label">Luna Theme</label>
+                    <select id="themeSelect" class="xp-select">
+                        <option value="royal_blue" selected>
+                            Royal Blue                        </option>
+                        <option value="olive_green" >
+                            Olive Green                        </option>
+                        <option value="silver" >
+                            Silver                        </option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="xp-label">Background Gradient</label>
+                    <select id="bgGradientSelect" class="xp-select">
+                        <option value="linear-gradient(135deg,#0f172a,#1e293b)"
+                        >
+                            Midnight Blue                        </option>
+                        <option value="linear-gradient(135deg,#1e3a8a,#0f766e)"
+                        >
+                            Aqua Tech                        </option>
+                        <option value="linear-gradient(135deg,#581c87,#1d4ed8)"
+                                selected>
+                            Neon Purple                        </option>
+                        <option value="linear-gradient(135deg,#111827,#000000)"
+                        >
+                            Dark Void                        </option>
+                        <option value="linear-gradient(135deg,#7f1d1d,#1c1917)"
+                        >
+                            Ember                        </option>
+                        <option value="linear-gradient(135deg,#064e3b,#0f172a)"
+                        >
+                            Forest Night                        </option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="xp-label">Width: <span id="widthVal">40</span>%</label>
+                    <input type="range" id="widthRange" min="0" max="100" value="40">
+                </div>
+
+                <div>
+                    <label class="xp-label">Export Padding: <span id="paddingVal">20</span>px</label>
+                    <input type="range" id="paddingRange" min="16" max="100" value="20">
+                </div>
+
+                <!-- Language -->
+                <div class="section-heading">💻 Code</div>
+
+                <div>
+                    <label class="xp-label">Language (Global)</label>
+                    <select id="languageSelect" class="xp-select">
+                        <option value="markup" >
+                            HTML                        </option>
+                        <option value="css" >
+                            CSS                        </option>
+                        <option value="javascript" selected>
+                            JavaScript                        </option>
+                        <option value="php" >
+                            PHP                        </option>
+                        <option value="python" >
+                            Python                        </option>
+                        <option value="bash" >
+                            Bash                        </option>
+                        <option value="json" >
+                            JSON                        </option>
+                        <option value="typescript" >
+                            TypeScript                        </option>
+                        <option value="sql" >
+                            SQL                        </option>
+                        <option value="rust" >
+                            Rust                        </option>
+                    </select>
+                </div>
+
+                <!-- Export -->
+                <div class="section-heading">📤 Export</div>
+
+                <button class="copy-btn" id="copyBtn">
+                    <span id="copyIcon">📋</span>
+                    <span id="copyLabel">Copy PNG</span>
+                </button>
+
+                <button class="export-btn" id="exportBtn">
+                    <span id="exportIcon">⬇</span>
+                    <span id="exportLabel">Export PNG</span>
+                </button>
+
+                <!-- Blocks -->
+                <div class="section-heading">📝 Code Blocks</div>
+
+                <div class="block-card-header">
+                    <input class="xp-input" style="flex:1;font-size:11px;" type="text"
+                           placeholder="filename (e.g. app.js)" data-role="filename">
+                </div>
+
+                <div id="blocksContainer" class="flex flex-col gap-2"></div>
+
+                <button class="add-block-btn" id="addBlockBtn">
+                    ＋ Add Code Block
+                </button>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ────────── RIGHT PANEL ────────── -->
+    <div class="right-col">
+        <div class="xp-window" id="rightWindow" style="flex:1; min-height:0;">
+
+            <div class="title-bar" id="editorTitleBar"
+                 style="background:linear-gradient(to bottom, #3a6ff7 0%, #245edb 45%, #1941a5 100%)">
+                <div class="title-bar-left">
+                    <svg class="title-bar-icon" viewBox="0 0 16 16" fill="none">
+                        <rect width="16" height="16" rx="3" fill="rgba(255,255,255,.25)"/>
+                        <path d="M3 5l3 3-3 3" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <line x1="8" y1="11" x2="13" y2="11" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+                    </svg>
+                    <span>CodeSnap Preview</span>
+                </div>
+                <div class="window-controls">
+                    <div class="ctrl-btn min">−</div>
+                    <div class="ctrl-btn max">□</div>
+                    <div class="ctrl-btn cls">✕</div>
+                </div>
+            </div>
+
+            <div class="preview-wrap" id="previewWrap">
+                <div id="captureArea">
+
+                    <!-- Carbon Window -->
+                    <div class="carbon-shell">
+
+                        <div class="carbon-toolbar">
+                            <div class="carbon-dots">
+                                <span class="mac-dot r"></span>
+                                <span class="mac-dot y"></span>
+                                <span class="mac-dot g"></span>
+                            </div>
+                            <div class="carbon-tab-area">
+                                <div class="carbon-tab" id="carbonTabName">snippet.js</div>
+                            </div>
+                        </div>
+
+                        <div class="carbon-body" id="carbonBody">
+                            <!-- rendered blocks injected here -->
+                        </div>
+
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+<!-- ══════════════ TASKBAR ══════════════ -->
+<div class="taskbar" id="taskbar">
+    <button class="start-btn">CodeSnap</button>
+    <div class="taskbar-right">Luna Carbon XP Edition — 6:23 PM</div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- ══════════════ SCRIPT ══════════════ -->
+<script>
+    // ─── State ────────────────────────────────────────────────
+    const state = {
+        language: 'javascript',
+        theme: 'royal_blue',
+        bgGradient: 'linear-gradient(135deg,#581c87,#1d4ed8)',
+        padding: 20,
+        width: 40,
+        blocks: [],
+        nextId: 0,
+    };
+
+    const themes = {"royal_blue":{"name":"Royal Blue","titleGradient":"linear-gradient(to bottom, #3a6ff7 0%, #245edb 45%, #1941a5 100%)","taskbar":"#245edb","windowBorder":"#0831d9"},"olive_green":{"name":"Olive Green","titleGradient":"linear-gradient(to bottom, #9db86d 0%, #7a9c40 50%, #5d7c24 100%)","taskbar":"#6b8f2a","windowBorder":"#506c1a"},"silver":{"name":"Silver","titleGradient":"linear-gradient(to bottom, #dfe3ea 0%, #b8c1d1 45%, #8d99ad 100%)","taskbar":"#7d8ba2","windowBorder":"#65748d"}};
+
+    // ─── DOM refs ─────────────────────────────────────────────
+    const $ = id => document.getElementById(id);
+    const themeSelect     = $('themeSelect');
+    const bgSelect        = $('bgGradientSelect');
+    const paddingRange    = $('paddingRange');
+    const paddingVal      = $('paddingVal');
+    const widthRange      = $('widthRange');
+    const widthVal        = $('widthVal');
+    const langSelect      = $('languageSelect');
+    const copyBtn         = $('copyBtn');
+    const copyIcon        = $('copyIcon');
+    const copyLabel       = $('copyLabel');
+    const exportBtn       = $('exportBtn');
+    const exportLabel     = $('exportLabel');
+    const exportIcon      = $('exportIcon');
+    const fileInput       = document.querySelector('[data-role="filename"]');
+    const blocksContainer = $('blocksContainer');
+    const addBlockBtn     = $('addBlockBtn');
+    const rightWindow     = $('rightWindow');
+    const captureArea     = $('captureArea');
+    const carbonBody      = $('carbonBody');
+    const carbonTabName   = $('carbonTabName');
+    const ctrlTitleBar    = $('ctrlTitleBar');
+    const editorTitleBar  = $('editorTitleBar');
+    const taskbar         = $('taskbar');
+    const toast           = $('toast');
+
+    // ─── Toast ─────────────────────────────────────────────────
+    function showToast(msg, dur = 2200) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), dur);
+    }
+
+    // ─── Range gradient fill ───────────────────────────────────
+    function updateRangeFill(el) {
+        const pct = ((el.value - el.min) / (el.max - el.min)) * 100;
+        el.style.background = `linear-gradient(to right,#3a6ff7 ${pct}%,#dce7ff ${pct}%)`;
+    }
+
+    // ─── Render a single block into the preview ───────────────
+    function renderBlock(block) {
+        let wrapper = document.getElementById(`render-${block.id}`);
+        if (!wrapper) {
+            wrapper = document.createElement('div');
+            wrapper.className = 'rendered-block';
+            wrapper.id = `render-${block.id}`;
+            carbonBody.appendChild(wrapper);
+        }
+
+        const lang = state.language;
+        const raw  = block.textarea ? block.textarea.value : '';
+        const safe = raw
+            .replace(/&/g,'&amp;')
+            .replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;');
+
+        wrapper.style.opacity = block.opacity != null ? block.opacity : 1;
+        wrapper.innerHTML = `<pre class="language-${lang}"><code class="language-${lang}">${safe}</code></pre>`;
+
+        // highlight
+        const codeEl = wrapper.querySelector('code');
+        if (codeEl) {
+            if (window.Prism.languages[lang]) {
+                Prism.highlightElement(codeEl);
+            } else {
+                // autoloader will fetch grammar
+                Prism.highlightElement(codeEl);
+            }
+        }
+    }
+
+    // ─── Re-render ALL blocks ──────────────────────────────────
+    function renderAllBlocks() {
+        // remove stale rendered blocks
+        const existing = [...carbonBody.querySelectorAll('.rendered-block')];
+        const validIds = new Set(state.blocks.map(b => `render-${b.id}`));
+        existing.forEach(el => {
+            if (!validIds.has(el.id)) el.remove();
+        });
+
+        state.blocks.forEach(b => renderBlock(b));
+
+        // empty state
+        if (state.blocks.length === 0) {
+            carbonBody.innerHTML = '<div style="padding:28px 28px;color:#6272a4;font-family:Consolas,monospace;font-size:14px;">// Add a code block to get started…</div>';
+        }
+    }
+
+    // ─── Add a Code Block ──────────────────────────────────────
+    function addBlock(defaultCode = '') {
+        const id = state.nextId++;
+        const block = { id, opacity: 1 };
+
+        // Build card DOM
+        const card = document.createElement('div');
+        card.className = 'block-card';
+        card.id = `card-${id}`;
+        card.innerHTML = `
+        <div class="flex flex-col gap-4 mb-3">
+            <div class="flex items-center justify-between">
+                <label class="xp-label">Opacity: <span id="opLabel-${id}">100%</span></label>
+                <button class="block-remove-btn" title="Remove block">✕</button>
+            </div>
+            <input type="range" min="0" max="1" step="0.05" value="1" id="opRange-${id}">
+        </div>
+        <textarea class="block-textarea" rows="5" placeholder="// paste code here…">${defaultCode}</textarea>
+    `;
+
+        blocksContainer.appendChild(card);
+
+        const textarea   = card.querySelector('textarea');
+        const removeBtn  = card.querySelector('.block-remove-btn');
+        const opRange    = card.querySelector(`#opRange-${id}`);
+        const opLabel    = card.querySelector(`#opLabel-${id}`);
+
+        block.textarea = textarea;
+
+        state.blocks.push(block);
+
+        // debounced re-render on input
+        let timer;
+
+        textarea.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => renderBlock(block), 120);
+        });
+
+        opRange.addEventListener('input', () => {
+            const v = parseFloat(opRange.value);
+            block.opacity = v;
+            opLabel.textContent = Math.round(v * 100) + '%';
+            updateRangeFill(opRange);
+            const el = document.getElementById(`render-${id}`);
+            if (el) el.style.opacity = v;
+        });
+        updateRangeFill(opRange);
+
+        removeBtn.addEventListener('click', () => {
+            card.remove();
+            state.blocks = state.blocks.filter(b => b.id !== id);
+            const rendered = document.getElementById(`render-${id}`);
+            if (rendered) rendered.remove();
+            renderAllBlocks();
+        });
+
+        renderBlock(block);
+    }
+
+    function getLangExt() {
+        const map = { javascript:'js', typescript:'ts', php:'php', python:'py',
+            css:'css', markup:'html', bash:'sh', json:'json', sql:'sql', rust:'rs' };
+        return map[state.language] || 'txt';
+    }
+
+    // ─── Theme ─────────────────────────────────────────────────
+    function applyTheme(key) {
+        const t = themes[key];
+        if (!t) return;
+        ctrlTitleBar.style.background   = t.titleGradient;
+        editorTitleBar.style.background = t.titleGradient;
+        taskbar.style.background = `linear-gradient(to bottom, ${t.taskbar}cc, ${t.taskbar}, ${t.windowBorder})`;
+        document.querySelectorAll('.xp-window').forEach(w => {
+            w.style.borderColor = t.windowBorder;
+        });
+    }
+
+    // ─── Export ────────────────────────────────────────────────
+    async function exportPNG() {
+        exportBtn.classList.add('loading');
+        exportIcon.innerHTML = '<div class="spinner"></div>';
+        exportLabel.textContent = 'Exporting…';
+
+        try {
+            // Temporarily disable overflow so full height is captured
+            const wrap = $('previewWrap');
+            const origOH = wrap.style.overflow;
+            wrap.style.overflow = 'visible';
+
+            const dataUrl = await htmlToImage.toPng(captureArea, {
+                pixelRatio: 3,
+                useCORS: true,
+                cacheBust: true,
+                skipFonts: false,
+                backgroundColor: null,
+            });
+
+            wrap.style.overflow = origOH;
+
+            const a = document.createElement('a');
+            a.download = 'codesnap-xp.png';
+            a.href = dataUrl;
+            a.click();
+
+            showToast('✅ PNG exported successfully!');
+        } catch (err) {
+            console.error(err);
+            showToast('❌ Export failed — check console.');
+        } finally {
+            exportBtn.classList.remove('loading');
+            exportIcon.textContent = '⬇';
+            exportLabel.textContent = 'Export PNG';
+        }
+    }
+
+    // ─── Copy To Clipboard ────────────────────────────────────────────────
+    async function exportToClipboardPNG() {
+        copyBtn.classList.add('loading');
+        copyIcon.innerHTML = '<div class="spinner"></div>';
+        copyLabel.textContent = 'Copying…';
+
+        try {
+            // Temporarily disable overflow so full height is captured
+            const wrap = $('previewWrap');
+            const origOH = wrap.style.overflow;
+            wrap.style.overflow = 'visible';
+
+            const dataUrl = await htmlToImage.toPng(captureArea, {
+                pixelRatio: 3,
+                useCORS: true,
+                cacheBust: true,
+                skipFonts: false,
+                backgroundColor: null,
+            });
+
+            wrap.style.overflow = origOH;
+
+            const blob = await (await fetch(dataUrl)).blob();
+
+            await navigator.clipboard.write([
+                new ClipboardItem({
+                    [blob.type]: blob
+                })
+            ]);
+
+            showToast('✅ PNG copied successfully!');
+        } catch (err) {
+            console.error(err);
+            showToast('❌ Copy failed — check console.');
+        } finally {
+            copyBtn.classList.remove('loading');
+            copyIcon.textContent = '📋';
+            copyLabel.textContent = 'Copy PNG';
+        }
+    }
+
+
+    // ─── Event Listeners ──────────────────────────────────────
+    themeSelect.addEventListener('change', () => {
+        state.theme = themeSelect.value;
+        applyTheme(state.theme);
+    });
+
+    bgSelect.addEventListener('change', () => {
+        state.bgGradient = bgSelect.value;
+        captureArea.style.background = state.bgGradient;
+    });
+
+    paddingRange.addEventListener('input', () => {
+        state.padding = parseInt(paddingRange.value);
+        paddingVal.textContent = state.padding;
+        captureArea.style.padding = state.padding + 'px';
+        updateRangeFill(paddingRange);
+    });
+
+    widthRange.addEventListener('input', () => {
+        state.width = parseInt(widthRange.value);
+        widthVal.textContent = state.width;
+        rightWindow.style.width = state.width + '%';
+        updateRangeFill(widthRange);
+    });
+
+    langSelect.addEventListener('change', () => {
+        state.language = langSelect.value;
+        // update tab name ext
+        const first = state.blocks[0];
+        if (first) {
+            const fi = document.querySelector(`#card-${first.id} [data-role="filename"]`);
+            if (fi && !fi.value.trim()) {
+                carbonTabName.textContent = 'snippet.' + getLangExt();
+            }
+        }
+        renderAllBlocks();
+    });
+
+    addBlockBtn.addEventListener('click', () => addBlock());
+    exportBtn.addEventListener('click', exportPNG);
+    copyBtn.addEventListener('click', exportToClipboardPNG);
+
+    // ─── Init ─────────────────────────────────────────────────
+    applyTheme(state.theme);
+    captureArea.style.background = state.bgGradient;
+    captureArea.style.padding    = state.padding + 'px';
+    updateRangeFill(paddingRange);
+
+    rightWindow.style.width    = state.width + '%';
+    updateRangeFill(widthRange);
+
+    // Default block
+    addBlock(`function greet(name) {\n  return \`Hello, \${name}! Welcome to CodeSnap XP.\`;\n}\n\nconsole.log(greet('World'));`);
+    carbonTabName.textContent = 'snippet.' + getLangExt();
+
+    fileInput.addEventListener('input', (e) => {
+        carbonTabName.textContent = e.target.value.trim() || 'snippet.' + getLangExt();
+    });
+</script>
+
+</body>
+</html>
